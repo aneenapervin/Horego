@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Logging System Designer</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0c10;
+    --surface: #111318;
+    --surface2: #181b22;
+    --border: #232730;
+    --accent: #00ff88;
+    --accent2: #ff6b35;
+    --accent3: #4fc3f7;
+    --warn: #ffcc02;
+    --danger: #ff4757;
+    --text: #e8ecf0;
+    --muted: #5a6070;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    min-height: 100vh;
+    padding: 0;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,255,136,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,136,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+  }
+
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 28px;
+    margin-bottom: 40px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .logo-area h1 {
+    font-family: var(--sans);
+    font-size: clamp(24px, 4vw, 38px);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -1px;
+  }
+  .logo-area h1 span { color: var(--accent); }
+  .logo-area p {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 8px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .badge {
+    background: rgba(0,255,136,0.1);
+    border: 1px solid rgba(0,255,136,0.3);
+    color: var(--accent);
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 4px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    margin-top: 4px;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 32px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px;
+  }
+  .tab {
+    flex: 1;
+    padding: 10px 8px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 12px;
+    cursor: pointer;
+    border-radius: 5px;
+    transition: all 0.2s;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .tab:hover { color: var(--text); background: var(--surface2); }
+  .tab.active {
+    background: var(--accent);
+    color: #000;
+    font-weight: 700;
+  }
+
+  .panel { display: none; animation: fadeIn 0.3s ease; }
+  .panel.active { display: block; }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  .section-title {
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--accent);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .levels-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 32px;
+  }
+
+  .level-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .level-card::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--level-color, var(--muted));
+    transition: width 0.2s;
+  }
+  .level-card:hover { border-color: var(--level-color, var(--accent)); transform: translateY(-2px); }
+  .level-card.selected { border-color: var(--level-color); background: var(--surface2); }
+  .level-card.selected::before { width: 6px; }
+
+  .level-name { font-weight: 700; font-size: 13px; color: var(--level-color); margin-bottom: 4px; }
+  .level-desc { font-size: 11px; color: var(--muted); line-height: 1.5; }
+  .level-check {
+    position: absolute;
+    top: 10px; right: 10px;
+    width: 16px; height: 16px;
+    background: var(--level-color);
+    border-radius: 50%;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    color: #000;
+  }
+  .level-card.selected .level-check { display: flex; }
+
+  .fields-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 10px;
+    margin-bottom: 32px;
+  }
+  .field-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .field-item:hover { border-color: var(--accent3); }
+  .field-item.selected { border-color: var(--accent3); background: rgba(79,195,247,0.06); }
+  .field-item input[type=checkbox] { display: none; }
+  .field-check {
+    width: 14px; height: 14px;
+    border: 1px solid var(--muted);
+    border-radius: 3px;
+    flex-shrink: 0;
+    margin-top: 2px;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+  }
+  .field-item.selected .field-check { background: var(--accent3); border-color: var(--accent3); color: #000; }
+  .field-label { font-size: 12px; }
+  .field-key { color: var(--accent3); font-weight: 600; display: block; margin-bottom: 2px; }
+  .field-desc { color: var(--muted); font-size: 10px; }
+
+  .output-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+  .output-header {
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .output-header span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .copy-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 4px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+  pre {
+    padding: 20px;
+    font-size: 12px;
+    line-height: 1.7;
+    overflow-x: auto;
+    white-space: pre-wrap;
+  }
+
+  .kw { color: #c792ea; }
+  .str { color: #c3e88d; }
+  .num { color: #f78c6c; }
+  .key { color: var(--accent3); }
+  .val { color: var(--accent); }
+  .comment { color: var(--muted); font-style: italic; }
+
+  .checklist { display: flex; flex-direction: column; gap: 8px; }
+  .check-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px 16px;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .check-item:hover { border-color: var(--muted); }
+  .check-item.done { border-color: var(--accent); background: rgba(0,255,136,0.04); }
+  .check-box {
+    width: 18px; height: 18px;
+    border: 2px solid var(--muted);
+    border-radius: 4px;
+    flex-shrink: 0;
+    margin-top: 1px;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .check-item.done .check-box { background: var(--accent); border-color: var(--accent); color: #000; }
+  .check-content { flex: 1; }
+  .check-title { font-size: 13px; font-weight: 600; margin-bottom: 3px; }
+  .check-note { font-size: 11px; color: var(--muted); line-height: 1.5; }
+  .check-tag {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 3px;
+    background: var(--surface2);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    flex-shrink: 0;
+  }
+
+  .progress-wrap { margin-bottom: 24px; }
+  .progress-label { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+  .progress-bar { height: 4px; background: var(--surface2); border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.4s ease; width: 0%; }
+
+  .arch { display: flex; flex-direction: column; gap: 0; margin-bottom: 32px; position: relative; }
+  .arch-layer {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    position: relative;
+    z-index: 1;
+    transition: all 0.2s;
+    cursor: default;
+  }
+  .arch-layer:not(:last-child) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom: none; }
+  .arch-layer:not(:first-child) { border-top-left-radius: 0; border-top-right-radius: 0; }
+  .arch-layer:hover { background: var(--surface2); }
+  .arch-dot { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+  .arch-info { flex: 1; }
+  .arch-name { font-weight: 700; font-size: 13px; margin-bottom: 2px; }
+  .arch-sub { font-size: 11px; color: var(--muted); }
+  .arch-pill { font-size: 10px; padding: 3px 10px; border-radius: 20px; font-weight: 600; letter-spacing: 0.5px; }
+  .arrow-down { text-align: center; color: var(--muted); font-size: 16px; line-height: 1; padding: 4px 0; }
+
+  .format-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 8px 20px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .format-btn:hover { border-color: var(--accent); color: var(--text); }
+  .format-btn.active { background: rgba(0,255,136,0.1); border-color: var(--accent); color: var(--accent); font-weight: 700; }
+
+  @media (max-width: 600px) {
+    .levels-grid { grid-template-columns: repeat(2, 1fr); }
+    .tabs .tab { font-size: 10px; padding: 8px 4px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="logo-area">
+      <h1>LOG<span>CRAFT</span></h1>
+      <p>Application Logging Designer · Debug &amp; Error Tracking</p>
+    </div>
+    <div class="badge">v1.0</div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('design')">⚙ Design</button>
+    <button class="tab" onclick="switchTab('output')">{ } Output</button>
+    <button class="tab" onclick="switchTab('arch')">◈ Architecture</button>
+    <button class="tab" onclick="switchTab('checklist')">✓ Checklist</button>
+  </div>
+
+  <!-- DESIGN TAB -->
+  <div class="panel active" id="panel-design">
+    <div class="section-title">01 — Log Levels</div>
+    <div class="levels-grid" id="levels-grid"></div>
+
+    <div class="section-title">02 — Log Fields (Structured Data)</div>
+    <div class="fields-grid" id="fields-grid"></div>
+
+    <div class="section-title">03 — Output Format</div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:32px;">
+      <button class="format-btn active" data-fmt="json" onclick="selectFormat(this)">JSON</button>
+      <button class="format-btn" data-fmt="logfmt" onclick="selectFormat(this)">logfmt</button>
+      <button class="format-btn" data-fmt="text" onclick="selectFormat(this)">Plain Text</button>
+    </div>
+
+    <div style="text-align:center;">
+      <button onclick="switchTab('output')" style="background:var(--accent);color:#000;border:none;font-family:var(--mono);font-size:13px;font-weight:700;padding:14px 40px;border-radius:8px;cursor:pointer;letter-spacing:1px;text-transform:uppercase;transition:all 0.2s;" onmouseover="this.style.transform='scale(1.04)'" onmouseout="this.style.transform='none'">
+        Generate Log Schema →
+      </button>
+    </div>
+  </div>
+
+  <!-- OUTPUT TAB -->
+  <div class="panel" id="panel-output">
+    <div class="section-title">Generated Log Schema</div>
+    <div class="output-box">
+      <div class="output-header">
+        <span id="out-label">log entry · json format</span>
+        <button class="copy-btn" onclick="copyOutput()">Copy</button>
+      </div>
+      <pre id="code-output"></pre>
+    </div>
+    <div class="section-title">Sample Log Entries</div>
+    <div class="output-box">
+      <div class="output-header">
+        <span>sample output</span>
+        <button class="copy-btn" onclick="copySample()">Copy</button>
+      </div>
+      <pre id="sample-output"></pre>
+    </div>
+  </div>
+
+  <!-- ARCHITECTURE TAB -->
+  <div class="panel" id="panel-arch">
+    <div class="section-title">Recommended Logging Architecture</div>
+    <div class="arch">
+      <div class="arch-layer">
+        <div class="arch-dot" style="background:rgba(0,255,136,0.12);">💻</div>
+        <div class="arch-info">
+          <div class="arch-name" style="color:var(--accent)">Application Layer</div>
+          <div class="arch-sub">Your code emits structured log events using a logging library (Winston, Pino, Bunyan, log4j, Serilog…)</div>
+        </div>
+        <div class="arch-pill" style="background:rgba(0,255,136,0.12);color:var(--accent)">SOURCE</div>
+      </div>
+      <div class="arrow-down">↓</div>
+      <div class="arch-layer">
+        <div class="arch-dot" style="background:rgba(79,195,247,0.12);">🔄</div>
+        <div class="arch-info">
+          <div class="arch-name" style="color:var(--accent3)">Log Collector / Agent</div>
+          <div class="arch-sub">Collects, buffers, and forwards logs. Options: Fluentd, Vector, Logstash, Promtail, OpenTelemetry Collector</div>
+        </div>
+        <div class="arch-pill" style="background:rgba(79,195,247,0.12);color:var(--accent3)">TRANSPORT</div>
+      </div>
+      <div class="arrow-down">↓</div>
+      <div class="arch-layer">
+        <div class="arch-dot" style="background:rgba(255,107,53,0.12);">📦</div>
+        <div class="arch-info">
+          <div class="arch-name" style="color:var(--accent2)">Storage &amp; Indexing</div>
+          <div class="arch-sub">Stores and indexes log data. Options: Elasticsearch, Loki, ClickHouse, CloudWatch, Datadog, Splunk</div>
+        </div>
+        <div class="arch-pill" style="background:rgba(255,107,53,0.12);color:var(--accent2)">STORAGE</div>
+      </div>
+      <div class="arrow-down">↓</div>
+      <div class="arch-layer">
+        <div class="arch-dot" style="background:rgba(255,204,2,0.12);">🔍</div>
+        <div class="arch-info">
+          <div class="arch-name" style="color:var(--warn)">Query &amp; Alerting</div>
+          <div class="arch-sub">Search, dashboards, and error alerts. Kibana, Grafana, Datadog, Sentry for error grouping and notifications</div>
+        </div>
+        <div class="arch-pill" style="background:rgba(255,204,2,0.12);color:var(--warn)">OBSERVE</div>
+      </div>
+    </div>
+
+    <div class="section-title">Key Design Principles</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;">
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:16px;">
+        <div style="color:var(--accent);font-weight:700;font-size:12px;margin-bottom:6px;">STRUCTURED FIRST</div>
+        <div style="font-size:11px;color:var(--muted);line-height:1.6;">Always log JSON/structured data. Machine-parseable logs unlock powerful queries and alerts you can't do with plain text.</div>
+      </div>
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:16px;">
+        <div style="color:var(--accent3);font-weight:700;font-size:12px;margin-bottom:6px;">CORRELATION IDs</div>
+        <div style="font-size:11px;color:var(--muted);line-height:1.6;">Attach a unique request/trace ID to every log. This lets you follow a single request through your entire system.</div>
+      </div>
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:16px;">
+        <div style="color:var(--accent2);font-weight:700;font-size:12px;margin-bottom:6px;">ASYNC LOGGING</div>
+        <div style="font-size:11px;color:var(--muted);line-height:1.6;">Never block your main thread on log I/O. Use async transports or buffer to a queue to keep latency low.</div>
+      </div>
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:16px;">
+        <div style="color:var(--warn);font-weight:700;font-size:12px;margin-bottom:6px;">NO SECRETS IN LOGS</div>
+        <div style="font-size:11px;color:var(--muted);line-height:1.6;">Scrub passwords, tokens, PII, and credit card numbers before logging. Use a redaction middleware.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHECKLIST TAB -->
+  <div class="panel" id="panel-checklist">
+    <div class="progress-wrap">
+      <div class="progress-label">
+        <span>Implementation Progress</span>
+        <span id="progress-text">0 / 12 complete</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+    </div>
+    <div class="section-title">Setup Checklist</div>
+    <div class="checklist" id="checklist"></div>
+  </div>
+
+</div>
+
+<script>
+const LEVELS = [
+  { name: 'TRACE', color: '#7c8597', desc: 'Finest detail, execution path tracing', default: false },
+  { name: 'DEBUG', color: '#4fc3f7', desc: 'Dev-time diagnostics & variable states', default: true },
+  { name: 'INFO',  color: '#00ff88', desc: 'Normal operations & lifecycle events', default: true },
+  { name: 'WARN',  color: '#ffcc02', desc: 'Recoverable issues, degraded state', default: true },
+  { name: 'ERROR', color: '#ff6b35', desc: 'Exceptions, failures needing attention', default: true },
+  { name: 'FATAL', color: '#ff4757', desc: 'Unrecoverable errors, app crash', default: true },
+];
+
+const FIELDS = [
+  { key: 'timestamp', label: 'Timestamp', desc: 'ISO 8601 UTC time', default: true },
+  { key: 'level',     label: 'Level',     desc: 'Log severity level', default: true },
+  { key: 'message',   label: 'Message',   desc: 'Human-readable description', default: true },
+  { key: 'service',   label: 'Service',   desc: 'App/microservice name', default: true },
+  { key: 'requestId', label: 'Request ID',desc: 'Correlation ID for tracing', default: true },
+  { key: 'userId',    label: 'User ID',   desc: 'Authenticated user reference', default: false },
+  { key: 'error',     label: 'Error',     desc: 'Error object with stack trace', default: true },
+  { key: 'duration',  label: 'Duration',  desc: 'Operation time in ms', default: false },
+  { key: 'env',       label: 'Environment', desc: 'prod / staging / dev', default: true },
+  { key: 'version',   label: 'App Version', desc: 'Semantic version string', default: false },
+  { key: 'host',      label: 'Host',      desc: 'Hostname / pod name', default: false },
+  { key: 'path',      label: 'Path',      desc: 'HTTP route or code path', default: false },
+];
+
+const CHECKLIST_ITEMS = [
+  { title: 'Choose a logging library', note: 'Pick one suited to your stack: Winston/Pino (Node.js), Serilog (.NET), Logback (Java), structlog (Python)', tag: 'setup' },
+  { title: 'Define your log levels', note: 'Agree on what TRACE, DEBUG, INFO, WARN, ERROR, FATAL mean for your team and when each is used', tag: 'design' },
+  { title: 'Use structured (JSON) logging', note: 'Configure your logger to emit JSON objects, not plain text strings', tag: 'setup' },
+  { title: 'Add correlation / request IDs', note: 'Generate a UUID per request and attach it to every log emitted during that request lifecycle', tag: 'tracing' },
+  { title: 'Implement log redaction', note: 'Add middleware to scrub passwords, tokens, PII before writing to the transport', tag: 'security' },
+  { title: 'Configure log levels per environment', note: 'DEBUG in dev/staging, INFO+ in production. Use env vars to control this at runtime', tag: 'config' },
+  { title: 'Set up async transports', note: 'Log to file or network using non-blocking async to avoid impacting request latency', tag: 'performance' },
+  { title: 'Add error stack traces', note: 'Ensure ERROR-level logs always capture the full stack trace as a structured field, not just the message', tag: 'debug' },
+  { title: 'Implement log rotation', note: 'Rotate local log files by size (100MB) or time (daily). Keep 30 days of history max', tag: 'ops' },
+  { title: 'Ship logs to centralized storage', note: 'Forward logs to Elasticsearch, Datadog, CloudWatch, or Loki for persistence and search', tag: 'ops' },
+  { title: 'Create alerting rules', note: 'Alert on sustained ERROR rate spikes or any FATAL event within 60 seconds', tag: 'alerting' },
+  { title: 'Document your log schema', note: 'Write a README or internal doc defining all standard log fields so every dev follows the same contract', tag: 'docs' },
+];
+
+let selectedLevels = new Set(LEVELS.filter(l => l.default).map(l => l.name));
+let selectedFields = new Set(FIELDS.filter(f => f.default).map(f => f.key));
+let selectedFormat = 'json';
+let checkedItems = new Set();
+
+function renderLevels() {
+  document.getElementById('levels-grid').innerHTML = LEVELS.map(l => `
+    <div class="level-card ${selectedLevels.has(l.name) ? 'selected' : ''}" style="--level-color:${l.color}" onclick="toggleLevel('${l.name}')">
+      <div class="level-check">✓</div>
+      <div class="level-name">${l.name}</div>
+      <div class="level-desc">${l.desc}</div>
+    </div>
+  `).join('');
+}
+
+function renderFields() {
+  document.getElementById('fields-grid').innerHTML = FIELDS.map(f => `
+    <div class="field-item ${selectedFields.has(f.key) ? 'selected' : ''}" onclick="toggleField('${f.key}')">
+      <div class="field-check">${selectedFields.has(f.key) ? '✓' : ''}</div>
+      <div class="field-label">
+        <span class="field-key">${f.key}</span>
+        <span class="field-desc">${f.desc}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function toggleLevel(name) {
+  if (selectedLevels.has(name)) selectedLevels.delete(name); else selectedLevels.add(name);
+  renderLevels();
+}
+
+function toggleField(key) {
+  if (selectedFields.has(key)) selectedFields.delete(key); else selectedFields.add(key);
+  renderFields();
+}
+
+function selectFormat(btn) {
+  selectedFormat = btn.dataset.fmt;
+  document.querySelectorAll('.format-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function generateJSON() {
+  const fields = FIELDS.filter(f => selectedFields.has(f.key));
+  const vals = { timestamp:'"2025-06-15T10:23:45.123Z"', level:'"INFO"', message:'"User login succeeded"', service:'"auth-service"', requestId:'"req-a4f2b9e1"', userId:'"usr_8821"', error:'{ "name": "ValidationError", "message": "...", "stack": "..." }', duration:'142', env:'"production"', version:'"2.4.1"', host:'"pod-api-3b8f"', path:'"/api/v1/login"' };
+  let lines = ['<kw>{</kw>'];
+  fields.forEach((f, i) => {
+    const comma = i < fields.length - 1 ? ',' : '';
+    lines.push(`  <key>"${f.key}"</key>: <val>${vals[f.key] || `"${f.key}_value"`}</val>${comma}`);
+  });
+  lines.push('<kw>}</kw>');
+  return lines.join('\n');
+}
+
+function generateLogfmt() {
+  const vals = { timestamp:'2025-06-15T10:23:45Z', level:'INFO', message:'"User login succeeded"', service:'auth-service', requestId:'req-a4f2b9e1', error:'"ValidationError: ..."', duration:'142ms', env:'production' };
+  return FIELDS.filter(f => selectedFields.has(f.key)).map(f => `<key>${f.key}</key>=<val>${vals[f.key] || f.key+'_value'}</val>`).join(' ');
+}
+
+function generateText() {
+  const svc = selectedFields.has('service') ? ' [auth-service]' : '';
+  const rid = selectedFields.has('requestId') ? ' req-a4f2b9e1' : '';
+  return `<val>2025-06-15 10:23:45.123</val> <kw>[INFO]</kw><str>${svc}</str><num>${rid}</num> User login succeeded`;
+}
+
+function generateSamples() {
+  const levels = LEVELS.filter(l => selectedLevels.has(l.name)).slice(0, 3);
+  const msgs = { TRACE:{msg:'Entering UserService.authenticate()',extra:'"function": "authenticate"'}, DEBUG:{msg:'Cache miss for session token',extra:'"cacheKey": "sess:usr_8821"'}, INFO:{msg:'User login succeeded',extra:'"userId": "usr_8821"'}, WARN:{msg:'Rate limit at 80% threshold',extra:'"current": 80, "limit": 100'}, ERROR:{msg:'Database connection failed',extra:'"error": { "code": "ECONNREFUSED" }'}, FATAL:{msg:'Out of memory — process terminating',extra:'"memoryUsed": "98%"'} };
+  if (selectedFormat === 'json') {
+    return levels.map(l => {
+      const m = msgs[l.name] || { msg: 'Event occurred', extra: '' };
+      let out = `<comment>// ${l.name}</comment>\n<kw>{</kw>\n  <key>"timestamp"</key>: <val>"2025-06-15T10:23:45.123Z"</val>,\n  <key>"level"</key>: <val>"${l.name}"</val>,\n  <key>"message"</key>: <val>"${m.msg}"</val>`;
+      if (selectedFields.has('service')) out += `,\n  <key>"service"</key>: <val>"auth-service"</val>`;
+      if (selectedFields.has('requestId')) out += `,\n  <key>"requestId"</key>: <val>"req-a4f2b9e1"</val>`;
+      if (m.extra) out += `,\n  <val>${m.extra}</val>`;
+      out += `\n<kw>}</kw>`;
+      return out;
+    }).join('\n\n');
+  } else {
+    return levels.map(l => {
+      const m = msgs[l.name] || { msg: 'Event occurred' };
+      return `<val>2025-06-15T10:23:45Z</val> <kw>[${l.name.padEnd(5)}]</kw> <str>auth-service</str> — ${m.msg}`;
+    }).join('\n');
+  }
+}
+
+function renderOutput() {
+  document.getElementById('out-label').textContent = `log entry · ${selectedFormat} format · ${selectedFields.size} fields`;
+  document.getElementById('code-output').innerHTML = selectedFormat === 'json' ? generateJSON() : selectedFormat === 'logfmt' ? generateLogfmt() : generateText();
+  document.getElementById('sample-output').innerHTML = generateSamples();
+}
+
+function switchTab(name) {
+  const names = ['design', 'output', 'arch', 'checklist'];
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', names[i] === name));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  if (name === 'output') renderOutput();
+}
+
+function renderChecklist() {
+  document.getElementById('checklist').innerHTML = CHECKLIST_ITEMS.map((item, i) => `
+    <div class="check-item ${checkedItems.has(i) ? 'done' : ''}" onclick="toggleCheck(${i})">
+      <div class="check-box">${checkedItems.has(i) ? '✓' : ''}</div>
+      <div class="check-content">
+        <div class="check-title">${item.title}</div>
+        <div class="check-note">${item.note}</div>
+      </div>
+      <div class="check-tag">${item.tag}</div>
+    </div>
+  `).join('');
+  const done = checkedItems.size;
+  document.getElementById('progress-text').textContent = `${done} / ${CHECKLIST_ITEMS.length} complete`;
+  document.getElementById('progress-fill').style.width = `${(done / CHECKLIST_ITEMS.length) * 100}%`;
+}
+
+function toggleCheck(i) {
+  if (checkedItems.has(i)) checkedItems.delete(i); else checkedItems.add(i);
+  renderChecklist();
+}
+
+function copyOutput() {
+  navigator.clipboard.writeText(document.getElementById('code-output').innerText).then(() => { const b = event.target; b.textContent = 'Copied!'; setTimeout(() => b.textContent = 'Copy', 1500); });
+}
+function copySample() {
+  navigator.clipboard.writeText(document.getElementById('sample-output').innerText).then(() => { const b = event.target; b.textContent = 'Copied!'; setTimeout(() => b.textContent = 'Copy', 1500); });
+}
+
+renderLevels();
+renderFields();
+renderChecklist();
+</script>
+</body>
+</html>

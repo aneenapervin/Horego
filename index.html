@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Horegallu - Your Silent Companion</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .glass { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(10px); }
+        .zen-gradient { background: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%); }
+    </style>
+</head>
+<body class="zen-gradient min-h-screen">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        const App = () => {
+            const [messages, setMessages] = useState([
+                { role: 'bot', text: "I am your Horegallu. Set down your burdens here; I am here to listen." }
+            ]);
+            const [input, setInput] = useState("");
+            const [streak, setStreak] = useState(0);
+            const chatEndRef = useRef(null);
+
+            // Load Progress from Local Storage (Privacy First)
+            useEffect(() => {
+                const saved = localStorage.getItem('horegallu_streak') || 0;
+                setStreak(parseInt(saved));
+            }, []);
+
+            useEffect(() => {
+                chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+            }, [messages]);
+
+            const handleSend = async () => {
+                if (!input.trim()) return;
+                
+                const userMsg = { role: 'user', text: input };
+                setMessages(prev => [...prev, userMsg]);
+                setInput("");
+
+                // Update Zen Garden Streak
+                const newStreak = streak + 1;
+                setStreak(newStreak);
+                localStorage.setItem('horegallu_streak', newStreak);
+
+                // Add loading indicator
+                const loadingMsg = { role: 'bot', text: '...' };
+                setMessages(prev => [...prev, loadingMsg]);
+
+                try {
+                    // Call real AI backend
+                    const response = await fetch('http://localhost:5000/api/chat', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ message: input })
+                    });
+
+                    const data = await response.json();
+                    
+                    if (response.ok) {
+                        // Replace loading message with actual response
+                        setMessages(prev => [...prev.slice(0, -1), { role: 'bot', text: data.response }]);
+                    } else {
+                        setMessages(prev => [...prev.slice(0, -1), { 
+                            role: 'bot', 
+                            text: 'I apologize, I am unable to respond right now. Please ensure the backend server is running and your API key is configured.' 
+                        }]);
+                    }
+                } catch (error) {
+                    console.error('Error calling backend:', error);
+                    setMessages(prev => [...prev.slice(0, -1), { 
+                        role: 'bot', 
+                        text: 'I seem to be having trouble connecting. Please ensure the backend server is running on port 5000.' 
+                    }]);
+                }
+            };
+
+            const getGardenStage = () => {
+                if (streak === 0) return "Empty Sand 🏜️ (Begin your journey)";
+                if (streak < 3) return "Raked Sand 〰️ (Clearing the mind)";
+                if (streak < 7) return "Balanced Stones 🪨 (Finding stability)";
+                return "Blooming Zen 🌸 (Resilience grown)";
+            };
+
+            return (
+                <div class="max-w-2xl mx-auto p-4 md:p-8">
+                    {/* Zen Garden Header */}
+                    <div class="glass border border-white rounded-3xl p-8 mb-6 shadow-xl text-center">
+                        <h1 class="text-slate-400 text-xs tracking-[0.2em] uppercase mb-2">Horegallu Stone</h1>
+                        <div class="text-5xl mb-4 transition-all duration-500">{getGardenStage().split(' ')[0]} {getGardenStage().split(' ')[1]}</div>
+                        <p class="text-slate-600 font-light italic">"{getGardenStage().split('(')[1].replace(')', '')}"</p>
+                        <div class="mt-4 inline-block px-4 py-1 bg-white/50 rounded-full text-xs text-slate-500 border border-slate-100">
+                            Current Streak: {streak} Days
+                        </div>
+                    </div>
+
+                    {/* Chat Window */}
+                    <div class="glass rounded-3xl h-[450px] flex flex-col shadow-inner border border-white overflow-hidden">
+                        <div class="flex-1 overflow-y-auto p-6 space-y-4">
+                            {messages.map((m, i) => (
+                                <div key={i} class={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                                    <div class={`max-w-[80%] p-4 rounded-2xl text-sm leading-relaxed ${
+                                        m.role === 'user' 
+                                        ? 'bg-slate-800 text-white rounded-br-none' 
+                                        : 'bg-white text-slate-700 shadow-sm border border-slate-50 rounded-bl-none'
+                                    }`}>
+                                        {m.text}
+                                    </div>
+                                </div>
+                            ))}
+                            <div ref={chatEndRef} />
+                        </div>
+
+                        {/* Input Area */}
+                        <div class="p-4 bg-white/30 border-t border-white flex gap-2">
+                            <input 
+                                value={input}
+                                onChange={(e) => setInput(e.target.value)}
+                                onKeyPress={(e) => e.key === 'Enter' && handleSend()}
+                                placeholder="Set down your burden..."
+                                class="flex-1 bg-white/80 border-none rounded-full px-6 py-3 text-sm focus:ring-2 focus:ring-slate-200 outline-none"
+                            />
+                            <button onClick={handleSend} class="bg-slate-800 text-white p-3 rounded-full hover:scale-105 transition shadow-lg">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16">
+                                    <path d="M15.854.146a.5.5 0 0 1 .11.54l-5.819 14.547a.75.75 0 0 1-1.329.124l-3.178-4.995L.643 7.184a.75.75 0 0 1 .124-1.33L15.314.037a.5.5 0 0 1 .54.11ZM6.636 10.07l2.761 4.338L14.13 2.576 6.636 10.07Zm6.787-8.201L1.591 6.602l4.339 2.76 7.494-7.493Z"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Triage Safety Footer */}
+                    <div class="mt-6 flex justify-between items-center px-4">
+                        <button class="text-xs text-slate-400 hover:text-red-400 transition underline">Emergency Contacts</button>
+                        <p class="text-[10px] text-slate-300">Privacy Mode Active: Data stored locally.</p>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
